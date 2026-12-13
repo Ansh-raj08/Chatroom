@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -114,10 +115,20 @@ const configuredOrigins = (process.env.CLIENT_ORIGIN || "")
     res.sendFile(path.join(__dirname, "test-chat.html"));
   });
 
-  app.get(["/chat", "/chat.html"], (req, res) => {
-    res.setHeader("Cache-Control", "no-store");
-    res.sendFile(path.join(__dirname, "chat.html"));
-  });
+const clientDistDir = path.join(__dirname, "client", "dist");
+const clientIndexPath = path.join(clientDistDir, "index.html");
+
+app.use(express.static(clientDistDir, { index: false }));
+
+app.get(["/chat", "/chat.html"], (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  if (!fs.existsSync(clientIndexPath)) {
+    return res.status(503).json({
+      message: "React client build not found. Run: npm run client:build",
+    });
+  }
+  return res.sendFile(clientIndexPath);
+});
 
   // API routes
   app.use("/api/auth", authRoutes);

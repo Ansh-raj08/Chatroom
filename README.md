@@ -8,6 +8,16 @@ A modular Node.js backend built with **ES Modules** (`"type": "module"`), **Expr
 
 ```text
 .
+├── client/                # React + Vite authenticated chat frontend
+│   ├── src/
+│   │   ├── components/    # AuthGate, ChatWorkspace, Sidebar
+│   │   ├── lib/api.js     # Session & message history API client
+│   │   ├── App.jsx
+│   │   ├── main.jsx
+│   │   └── styles.css
+│   ├── index.html
+│   ├── package.json
+│   └── vite.config.js     # Dev proxy (/api, /socket.io, /test-chat -> :5050)
 ├── config/
 │   └── db.js              # MongoDB connection via Mongoose
 ├── events/
@@ -27,7 +37,6 @@ A modular Node.js backend built with **ES Modules** (`"type": "module"`), **Expr
 │   └── chatSocket.js      # Socket.IO handlers (/ lab namespace & /chat authenticated namespace)
 ├── .env                   # Local environment variables (ignored by git)
 ├── .env.example           # Example environment template
-├── chat.html              # Production chat UI gated behind Login/Signup
 ├── package.json
 ├── server.js              # Express + HTTP server + Socket.IO entrypoint
 └── test-chat.html         # Minimal lab test client for Socket.IO console logs
@@ -38,10 +47,12 @@ A modular Node.js backend built with **ES Modules** (`"type": "module"`), **Expr
 ## Step 1: Prerequisites & Installation
 
 1. Make sure **Node.js** (v18+ recommended) and **npm** are installed.
-2. Install dependencies:
+2. Install backend and React client dependencies, then build the React client bundle:
 
 ```bash
 npm install
+npm run client:install
+npm run client:build
 ```
 
 3. Configure environment variables in `.env` (copy from `.env.example` if needed):
@@ -207,15 +218,16 @@ curl -b cookies.txt -X DELETE http://localhost:5050/api/notes/<NOTE_ID>
 
 ---
 
-## Step 5: Production Authenticated Chat (`chat.html`)
+## Step 5: Production React Chat (`client/`)
 
-1. Start the server (`npm start`).
+1. Make sure the React client is built (`npm run client:build`) and start the server (`npm start`).
 2. Open **`http://localhost:5050/chat`** (or **`http://localhost:5050/chat.html`**) in two browser tabs.
+   - For React hot-reload development, you can also run `npm run client:dev` (in a second terminal) and open **`http://localhost:5173`**, which proxies `/api`, `/socket.io`, and `/test-chat` to `http://localhost:5050`.
 3. You are presented with the **Sign In / Sign Up** gate — chat is locked and the `/chat` Socket.IO namespace rejects unauthenticated connections.
 4. Register a new account (or sign in with an existing one). Once authenticated via `httpOnly` JWT cookie:
-   - You enter the chat workspace with channel switching (`#general`, `#engineering`, `#announcements`, `#random`, or custom rooms).
+   - You enter the React chat workspace with channel switching (`#general`, `#engineering`, `#announcements`, `#random`, or custom rooms).
    - Message history loads from MongoDB (`GET /api/chat/messages/:room`).
-   - Online room participants, live typing indicators, persisted messages, and **Sign Out** (`POST /api/auth/logout`) are all active.
+   - Online room participants, live typing indicators, persisted messages, a link to `/test-chat`, and **Sign Out** (`POST /api/auth/logout`) are all active.
 
 ## Step 6: Minimal Lab Chat Test (`test-chat.html`)
 
