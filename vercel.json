@@ -1,0 +1,22 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "version": 2,
+  "fluid": true,
+  "buildCommand": "npm run client:install && npm run client:build",
+  "outputDirectory": "client/dist",
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 300,
+      "includeFiles": "test-chat.html"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index.js" },
+    { "source": "/socket.io/(.*)", "destination": "/api/index.js" },
+    { "source": "/health", "destination": "/api/index.js" },
+    { "source": "/test-chat", "destination": "/api/index.js" },
+    { "source": "/test-chat.html", "destination": "/api/index.js" },
+    { "source": "/chat", "destination": "/index.html" },
+    { "source": "/chat.html", "destination": "/index.html" }
+  ]
+}

@@ -1,7 +1,12 @@
 const TOKEN_STORAGE_KEY = "sc_token";
 
+const ENV_API_URL = (import.meta.env.VITE_API_URL || "").trim().replace(/\/$/, "");
+const ENV_SOCKET_URL = (import.meta.env.VITE_SOCKET_URL || "").trim().replace(/\/$/, "");
+
 export const API_BASE =
-  window.location.port === "4173" ? "http://localhost:5050" : "";
+  ENV_API_URL || (window.location.port === "4173" ? "http://localhost:5050" : "");
+
+export const SOCKET_BASE = ENV_SOCKET_URL || API_BASE;
 
 export function getStoredToken() {
   return sessionStorage.getItem(TOKEN_STORAGE_KEY) || "";

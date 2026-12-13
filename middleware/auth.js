@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
+import { connectDB } from "../config/db.js";
 
 /**
  * Parses a raw Cookie header string into a key/value map.
@@ -73,6 +74,7 @@ export async function verifySocketToken(socket, next) {
   }
 
   try {
+    await connectDB();
     const decoded = verifyJwtToken(token);
     const user = await User.findById(decoded.id)
       .select("_id username role")

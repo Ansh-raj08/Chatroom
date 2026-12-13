@@ -4,6 +4,9 @@
   "description": "Secure Connect and Communication Platform using Node.js, Express, Mongoose, JWT, bcrypt, EventEmitter, and Socket.IO",
   "type": "module",
   "main": "server.js",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node server.js",
     "client:install": "npm --prefix client install",

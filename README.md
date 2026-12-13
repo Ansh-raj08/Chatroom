@@ -8,6 +8,8 @@ A modular Node.js backend built with **ES Modules** (`"type": "module"`), **Expr
 
 ```text
 .
+├── api/
+│   └── index.js           # Vercel Serverless entrypoint exporting Express app
 ├── client/                # React + Vite authenticated chat frontend
 │   ├── src/
 │   │   ├── components/    # AuthGate, ChatWorkspace, Sidebar
@@ -39,7 +41,8 @@ A modular Node.js backend built with **ES Modules** (`"type": "module"`), **Expr
 ├── .env.example           # Example environment template
 ├── package.json
 ├── server.js              # Express + HTTP server + Socket.IO entrypoint
-└── test-chat.html         # Minimal lab test client for Socket.IO console logs
+├── test-chat.html         # Minimal lab test client for Socket.IO console logs
+└── vercel.json            # Vercel build, outputDirectory & API rewrites
 ```
 
 ---
@@ -63,7 +66,8 @@ PORT=5050
 MONGO_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/secure_connect_platform?retryWrites=true&w=majority
 JWT_SECRET=your_super_secret_jwt_key_change_me
 JWT_EXPIRES_IN=1d
-CLIENT_ORIGIN=http://localhost:5050
+CLIENT_ORIGIN=http://localhost:5050,http://localhost:5173,https://*.vercel.app
+COOKIE_SAMESITE=lax
 ```
 
 ---
@@ -246,6 +250,22 @@ curl -b cookies.txt -X DELETE http://localhost:5050/api/notes/<NOTE_ID>
      [general] Alice: Hello!
      ```
    - Closing a tab logs `User disconnected: <socket.id> (transport close)`.
+
+---
+
+## Step 7: Vercel Deployment & Environment Setup
+
+This repository includes [vercel.json](file:///Users/anshmac/Desktop/bkndassign4/vercel.json), [api/index.js](file:///Users/anshmac/Desktop/bkndassign4/api/index.js), and [client/.env.example](file:///Users/anshmac/Desktop/bkndassign4/client/.env.example) for Vercel deployment:
+
+1. **Vercel Environment Variables** (Project Settings → Environment Variables):
+   - `MONGO_URI`: Your MongoDB Atlas connection string (ensure Atlas Network Access allows `0.0.0.0/0` for Vercel serverless IPs).
+   - `JWT_SECRET`: Strong random secret key.
+   - `JWT_EXPIRES_IN`: e.g. `1d`.
+   - `CLIENT_ORIGIN`: `https://*.vercel.app` (or your custom domain).
+   - `COOKIE_SAMESITE`: `lax` (same-origin) or `none` (when client and API run on separate HTTPS domains).
+2. **Real-Time Socket.IO on Vercel (Fluid Compute):**
+   - `vercel.json` enables **Fluid Compute** (`"fluid": true`) with `"maxDuration": 300`, routes `/socket.io/(.*)` to [api/index.js](file:///Users/anshmac/Desktop/bkndassign4/api/index.js) (which exports `httpServer`), and the React & test clients automatically use `transports: ["websocket"]` on non-local hosts (required because HTTP long-polling does not share instance affinity on Vercel).
+   - **Scaling caveat:** Vercel Functions have a per-connection max duration (300s on Hobby) and do not share in-memory Socket.IO room state across multiple instances. For multi-instance scaling without reconnect limits, pair Socket.IO with Redis or host `server.js` on a persistent Node server and set `VITE_API_URL` + `VITE_SOCKET_URL` in Vercel.
 
 ---
 

@@ -10,8 +10,25 @@ const router = express.Router();
 function getCookieOptions(req) {
   const isHttps =
     req.secure || req.headers["x-forwarded-proto"] === "https";
-  const sameSite =
-    isHttps && process.env.COOKIE_SAMESITE === "none" ? "none" : "lax";
+  const requestOrigin = req.headers.origin;
+  const host = req.headers["x-forwarded-host"]?.split(",")[0]?.trim() || req.headers.host;
+
+  let isCrossSite = false;
+  if (requestOrigin && host) {
+    try {
+      isCrossSite = new URL(requestOrigin).host !== host;
+    } catch {
+      isCrossSite = false;
+    }
+  }
+
+  const requestedSameSite = process.env.COOKIE_SAMESITE?.toLowerCase();
+  let sameSite = "lax";
+  if (isHttps && (requestedSameSite === "none" || isCrossSite)) {
+    sameSite = "none";
+  } else if (requestedSameSite === "strict" || requestedSameSite === "lax") {
+    sameSite = requestedSameSite;
+  }
 
   return {
     httpOnly: true,

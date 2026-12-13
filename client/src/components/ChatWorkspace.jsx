@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import {
   API_BASE,
+  SOCKET_BASE,
   getRoomMessages,
   getStoredToken,
   logoutUser,
@@ -91,11 +92,17 @@ export default function ChatWorkspace({ user, onSessionLost, onLoggedOut }) {
   // Connect authenticated /chat Socket.IO namespace
   useEffect(() => {
     const token = getStoredToken();
-    const nsUrl = API_BASE ? `${API_BASE}/chat` : "/chat";
+    const nsUrl = SOCKET_BASE ? `${SOCKET_BASE}/chat` : "/chat";
+    const isLocalHost = ["localhost", "127.0.0.1"].includes(
+      window.location.hostname
+    );
 
     const socket = io(nsUrl, {
       withCredentials: true,
       auth: token ? { token } : undefined,
+      // Vercel Functions require direct WebSocket transport (HTTP long-polling lacks instance affinity)
+      transports:
+        isLocalHost && !SOCKET_BASE ? ["polling", "websocket"] : ["websocket"],
     });
     socketRef.current = socket;
 
