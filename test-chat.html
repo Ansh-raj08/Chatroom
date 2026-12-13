@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Secure Connect - Socket.IO Chat Test</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 640px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+      gap: 0.75rem;
+    }
+
+    .status {
+      font-size: 0.85rem;
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      background: #eee;
+      color: #444;
+    }
+
+    .status.ok {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .status.err {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .row {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    input {
+      flex: 1;
+      padding: 0.5rem;
+    }
+
+    button {
+      padding: 0.5rem 1rem;
+      cursor: pointer;
+    }
+
+    #messages {
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      padding: 0.75rem;
+      min-height: 220px;
+      max-height: 360px;
+      overflow-y: auto;
+      background: #fafafa;
+    }
+
+    .msg {
+      margin-bottom: 0.4rem;
+    }
+
+    .sys {
+      color: #555;
+      font-style: italic;
+    }
+
+    .err-msg {
+      color: #b91c1c;
+      font-weight: 500;
+    }
+
+    .footer-link {
+      margin-top: 1rem;
+      font-size: 0.88rem;
+      color: #444;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h2>Secure Connect — Socket.IO Test Client</h2>
+    <span id="status" class="status">Connecting...</span>
+  </div>
+
+  <div class="row">
+    <input id="room" value="general" placeholder="Room name (e.g. general)" />
+    <button id="joinBtn" type="button">Join Room</button>
+  </div>
+
+  <div class="row">
+    <input id="sender" value="Alice" placeholder="Sender name" />
+    <input id="message" placeholder="Type a message..." />
+    <button id="sendBtn" type="button">Send</button>
+  </div>
+
+  <div id="messages"></div>
+
+  <div class="footer-link">
+    Production Chat: <a id="prodChatLink" href="/chat">Open Authenticated Chat (/chat)</a>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const FALLBACK_BACKEND = "http://localhost:5050";
+    const statusEl = document.getElementById("status");
+    const messagesEl = document.getElementById("messages");
+    const roomInput = document.getElementById("room");
+    const senderInput = document.getElementById("sender");
+    const messageInput = document.getElementById("message");
+    const prodChatLink = document.getElementById("prodChatLink");
+
+    function appendLog(text, type = "msg") {
+      const div = document.createElement("div");
+      div.className = type === "sys" ? "msg sys" : type === "err" ? "msg err-msg" : "msg";
+      div.textContent = text;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function setStatus(text, cls = "") {
+      statusEl.textContent = text;
+      statusEl.className = cls ? `status ${cls}` : "status";
+    }
+
+    function ensureSocketIoLoaded() {
+      if (typeof io !== "undefined") {
+        prodChatLink.href = "/chat";
+        return Promise.resolve("");
+      }
+      prodChatLink.href = `${FALLBACK_BACKEND}/chat`;
+      return new Promise((resolve) => {
+        const script = document.createElement("script");
+        script.src = `${FALLBACK_BACKEND}/socket.io/socket.io.js`;
+        script.onload = () => resolve(typeof io !== "undefined" ? FALLBACK_BACKEND : null);
+        script.onerror = () => resolve(null);
+        document.head.appendChild(script);
+      });
+    }
+
+    (async function init() {
+      const base = await ensureSocketIoLoaded();
+      if (base === null || typeof io === "undefined") {
+        setStatus("Client load failed", "err");
+        appendLog("Could not load Socket.IO client script. Make sure the backend server is running on http://localhost:5050.", "err");
+        return;
+      }
+
+      const socket = base ? io(base) : io();
+      let joinedRoom = "";
+
+      function joinCurrentRoom() {
+        const room = roomInput.value.trim();
+        if (!room) return "";
+        socket.emit("joinRoom", room);
+        joinedRoom = room;
+        appendLog(`Joined room: ${room}`, "sys");
+        return room;
+      }
+
+      function sendCurrentMessage() {
+        const room = roomInput.value.trim();
+        const sender = senderInput.value.trim();
+        const message = messageInput.value.trim();
+        if (!room || !sender || !message) return;
+
+        if (!socket.connected) {
+          appendLog("Not connected to server yet.", "err");
+          return;
+        }
+
+        if (joinedRoom !== room) {
+          joinCurrentRoom();
+        }
+
+        socket.emit("sendMessage", { room, sender, message });
+        messageInput.value = "";
+        messageInput.focus();
+      }
+
+      socket.on("connect", () => {
+        setStatus(`Connected (${socket.id})`, "ok");
+        appendLog(`Connected to ${base || window.location.origin} (socket.id: ${socket.id})`, "sys");
+        joinCurrentRoom();
+      });
+
+      socket.on("connect_error", (err) => {
+        setStatus("Connection error", "err");
+        appendLog(`Connection error: ${err.message}`, "err");
+      });
+
+      socket.on("receiveMessage", ({ room, sender, message, timestamp }) => {
+        const time = timestamp ? new Date(timestamp).toLocaleTimeString() : "";
+        appendLog(`[${room}] ${sender}: ${message}${time ? ` (${time})` : ""}`);
+      });
+
+      socket.on("disconnect", (reason) => {
+        joinedRoom = "";
+        setStatus("Disconnected", "err");
+        appendLog(`Disconnected from server (${reason})`, "sys");
+      });
+
+      document.getElementById("joinBtn").addEventListener("click", joinCurrentRoom);
+      document.getElementById("sendBtn").addEventListener("click", sendCurrentMessage);
+      messageInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") sendCurrentMessage();
+      });
+    })();
+  </script>
+</body>
+</html>
